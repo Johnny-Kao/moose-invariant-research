@@ -1,4 +1,4 @@
-name: Research PD02 native result integrity
+name: Research PD02 native physical result matrix
 on:
   push:
     branches: [research/pd02-native-result-integrity]
@@ -54,6 +54,7 @@ jobs:
         shell: bash -el {0}
         run: |
           python research/pd02/native_probe.py upstream baseline "$GITHUB_WORKSPACE/pd02-evidence"
+          python research/pd02/physical_matrix.py upstream baseline "$GITHUB_WORKSPACE/pd02-physics"
       - name: Apply research-only horizon-number diagnostic candidate
         shell: bash -el {0}
         run: |
@@ -70,12 +71,28 @@ jobs:
         run: |
           python research/pd02/native_probe.py upstream guarded "$GITHUB_WORKSPACE/pd02-evidence"
           python research/pd02/compare.py "$GITHUB_WORKSPACE/pd02-evidence"
+          python research/pd02/physical_matrix.py upstream guarded "$GITHUB_WORKSPACE/pd02-physics"
+      - name: Test square-cell spacing hypothesis (research only)
+        shell: bash -el {0}
+        run: |
+          git -C upstream restore modules/peridynamics/src/mesh/PeridynamicsMesh.C
+          python research/pd02/apply_square_spacing.py upstream
+          git -C upstream diff --check
+          git -C upstream diff > "$GITHUB_WORKSPACE/pd02-spacing.diff"
+          export MOOSE_DIR="$GITHUB_WORKSPACE/upstream"
+          export LIBMESH_DIR="$CONDA_PREFIX"
+          export METHOD=opt
+          make -C upstream/modules/peridynamics -j3
+          python research/pd02/physical_matrix.py upstream spacing "$GITHUB_WORKSPACE/pd02-physics"
+          python research/pd02/compare_physics.py "$GITHUB_WORKSPACE/pd02-physics"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pd02-native-evidence
           path: |
             pd02-evidence/
+            pd02-physics/
+            pd02-spacing.diff
             pd02-guard.diff
             pd02-dependencies.txt
           retention-days: 30
