@@ -146,11 +146,12 @@ def run(kind, name, dx=None, disconnected=False, policy="number"):
         print("FIELD",name,"nodes",len(o["rows"]),"bonds",len(o["edges"]),"finite",o["finite"],"integral",o["integral_from_points"],flush=True)
     return out
 
-results={}
-for kind in official:
-    results[f"{kind}_official"]=run(kind,f"{kind}_official")
-    for spacing,dx in [("far",3.0),("near",1.125)]:
-        for variant,disconnected,policy in [("stitched",False,"number"),("disjoint",True,"number"),("radius",True,"radius")]:
-            name=f"{kind}_{spacing}_{variant}"
-            results[name]=run(kind,name,dx,disconnected,policy)
-(work/"matrix.json").write_text(json.dumps(results,indent=2,allow_nan=False)+"\n")
+if __name__ == "__main__":
+    results={}
+    for kind in official:
+        results[f"{kind}_official"]=run(kind,f"{kind}_official")
+        for spacing,dx in [("far",3.0),("near",1.125)]:
+            for variant,disconnected,policy in [("stitched",False,"number"),("disjoint",True,"number"),("radius",True,"radius")]:
+                name=f"{kind}_{spacing}_{variant}"
+                results[name]=run(kind,name,dx,disconnected,policy)
+    (work/"matrix.json").write_text(json.dumps(results,indent=2,allow_nan=False)+"\n")

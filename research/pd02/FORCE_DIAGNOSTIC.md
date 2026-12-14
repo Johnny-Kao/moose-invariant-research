@@ -1,0 +1,5 @@
+# PD02 FORCE diagnostic follow-up
+
+Preserve [physical matrix 49370099482](https://github.com/Johnny-Kao/moose-invariant-research/actions/runs/49370099482) and its exact head fdb4f0d1717bca403c1fee541dad486c5175ce6f. It confirmed missing material points and incorrect domain integrals on the tested regular-square geometry; the square-spacing formula is experimental, not a general production convention.
+
+This follow-up retains C1 and evaluates C2-diagnostic separately from the square-spacing experiment: represent unavailable adjacent FE spacing explicitly, and diagnose it only when a model requests spacing. Explicit-radius thermal calculations should remain unchanged. Compare official mechanics and thermomechanics FORCE inputs, plus stitched and disjoint regular-square fixed-radius meshes, using the same PETSc flags and Jacobian tolerances as the upstream tester. Preserve baseline failures and all logs. The check is a targeted native numerical validation, not the full upstream suite or a claim of physics recovery. One full build and one incremental rebuild, same pinned upstream, no staging or upstream changes.
