@@ -1,0 +1,81 @@
+name: Research PD02 native result integrity
+on:
+  push:
+    branches: [research/pd02-native-result-integrity]
+    paths:
+      - '.github/workflows/research-pd02-native.yml'
+      - 'research/pd02/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: research-pd02-native
+  cancel-in-progress: false
+jobs:
+  native-peridynamics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      UPSTREAM_SHA: c5cb7095155feb7bef1892a677d257c238b22485
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: idaholab/moose
+          ref: c5cb7095155feb7bef1892a677d257c238b22485
+          path: upstream
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: moose-ci
+          auto-activate-base: false
+          miniforge-version: latest
+          python-version: "3.12"
+          channels: conda-forge,https://conda.software.inl.gov/public
+          channel-priority: strict
+      - name: Verify pinned upstream and install native dependencies
+        shell: bash -el {0}
+        run: |
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_SHA"
+          git -C upstream diff --exit-code
+          conda install --yes moose-dev netcdf4
+          conda list --explicit > "$GITHUB_WORKSPACE/pd02-dependencies.txt"
+      - name: Build unmodified Peridynamics and Solid Mechanics
+        shell: bash -el {0}
+        run: |
+          export MOOSE_DIR="$GITHUB_WORKSPACE/upstream"
+          export LIBMESH_DIR="$CONDA_PREFIX"
+          export METHOD=opt
+          make -C upstream/modules/peridynamics -j3
+          test -x upstream/modules/peridynamics/peridynamics-opt
+      - name: Native baseline - mesh, solver, fixed-radius controls
+        shell: bash -el {0}
+        run: |
+          python research/pd02/native_probe.py upstream baseline "$GITHUB_WORKSPACE/pd02-evidence"
+      - name: Apply research-only horizon-number diagnostic candidate
+        shell: bash -el {0}
+        run: |
+          python research/pd02/apply_guard.py upstream
+          git -C upstream diff --check
+          git -C upstream diff > "$GITHUB_WORKSPACE/pd02-guard.diff"
+          git -C upstream diff --stat
+          export MOOSE_DIR="$GITHUB_WORKSPACE/upstream"
+          export LIBMESH_DIR="$CONDA_PREFIX"
+          export METHOD=opt
+          make -C upstream/modules/peridynamics -j3
+      - name: Native guarded candidate and unchanged controls
+        shell: bash -el {0}
+        run: |
+          python research/pd02/native_probe.py upstream guarded "$GITHUB_WORKSPACE/pd02-evidence"
+          python research/pd02/compare.py "$GITHUB_WORKSPACE/pd02-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pd02-native-evidence
+          path: |
+            pd02-evidence/
+            pd02-guard.diff
+            pd02-dependencies.txt
+          retention-days: 30
